@@ -1,5 +1,7 @@
 # Key West Kringle
 
+[![Test and deploy](https://github.com/poppashobes/key-west-kringle/actions/workflows/deploy.yml/badge.svg)](https://github.com/poppashobes/key-west-kringle/actions/workflows/deploy.yml)
+
 A cozy Christmas idle rental tycoon for phones. One HTML file, no accounts, no backend. Progress saves in each player's own browser.
 
 | | |
