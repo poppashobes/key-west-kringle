@@ -73,26 +73,35 @@ test('fits a phone screen and draws the island', async () => {
   }
 });
 
-test('tapping earns money and a reload keeps it', async () => {
+test('serving a guest earns money and a reload keeps it', async () => {
   const { page, context, problems } = await openAsPlayer(browser, server.url);
   try {
     await dismissPopups(page);
 
     const serve = page.locator('#serve');
-    assert.ok(await serve.isVisible(), 'expected a visible #serve button (the main tap target)');
+    assert.ok(await serve.isVisible(), 'expected a visible #serve button (the guest to serve)');
 
     await leavePage(page);
     const start = readProgress(await readStorage(page));
     assert.ok(start, 'a new player has no save after the page is hidden');
 
-    for (let i = 0; i < 10; i++) {
-      await serve.tap();
-      await page.waitForTimeout(40);
-    }
+    await serve.tap();
     await leavePage(page);
-    const played = readProgress(await readStorage(page));
-    assert.ok(played.cash > start.cash, 'ten taps did not earn any money');
-    assert.ok(played.served >= start.served + 10, 'ten taps were not counted');
+    const once = readProgress(await readStorage(page));
+    assert.ok(once.cash > start.cash, 'serving a guest did not earn any money');
+    assert.equal(once.served, start.served + 1, 'one served guest was not counted exactly once');
+
+    // Since v1.1.3 guests arrive one at a time: taps between guests do nothing.
+    // Keep tapping, as a player would, until the next guest has been served.
+    let played = once;
+    for (let attempt = 0; attempt < 40 && played.served < start.served + 2; attempt++) {
+      await page.waitForTimeout(300);
+      await serve.tap();
+      await leavePage(page);
+      played = readProgress(await readStorage(page));
+    }
+    assert.ok(played.served >= start.served + 2, 'a second guest could not be served within 20 seconds');
+    assert.ok(played.cash > once.cash, 'the second guest did not pay');
 
     await page.reload({ waitUntil: 'load' });
     await page.waitForTimeout(800);
@@ -111,13 +120,13 @@ test('a second player on another phone starts fresh', async () => {
   const second = await openAsPlayer(browser, server.url, { device: 'Pixel 7' });
   try {
     await dismissPopups(first.page);
-    for (let i = 0; i < 5; i++) await first.page.locator('#serve').tap();
+    await first.page.locator('#serve').tap();
     await leavePage(first.page);
     await leavePage(second.page);
 
     const a = readProgress(await readStorage(first.page));
     const b = readProgress(await readStorage(second.page));
-    assert.ok(a.served >= 5, 'first player taps were not saved');
+    assert.ok(a.served >= 1, 'the first player\'s served guest was not saved');
     assert.equal(b.served, 0, 'second player inherited the first player\'s progress');
   } finally {
     await first.context.close();
