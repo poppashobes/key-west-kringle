@@ -1,0 +1,26 @@
+# Dependencies and test output
+node_modules/
+test-results/
+playwright-report/
+
+# Firebase CLI cache and logs
+.firebase/
+firebase-debug.log
+*.log
+
+# Written by the deploy workflow at publish time, never committed
+public/version.json
+
+# Credentials never belong in this repo. Deploys are keyless, so none are needed.
+*.key
+*.pem
+.env
+.env.*
+*service-account*.json
+*serviceAccount*.json
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,35 @@
+{
+  "description": "Mid game: three rentals open, two managers, a perk chosen. Started from a bankroll, then every purchase, hire, quest and perk was made through the launch build's own UI.",
+  "madeWith": {
+    "version": "1.0 (launch build)",
+    "indexHtmlSha256": "60e12a5278f447287073f5d9ceb9fd3938e070679c4a1c37951d197a7123f2f8",
+    "captured": "2026-12-21"
+  },
+  "progress": {
+    "cash": 11365.461750000017,
+    "xp": 667,
+    "served": 50,
+    "upgrades": 7,
+    "quest": 6,
+    "levels": [
+      5,
+      3,
+      2,
+      0,
+      0
+    ],
+    "managers": [
+      true,
+      true,
+      false,
+      false,
+      false
+    ],
+    "perks": [
+      "conch"
+    ]
+  },
+  "storage": {
+    "keyWestKringleSave-v1": "{\"cash\":11365.461750000017,\"perks\":[\"conch\"],\"levels\":[5,3,2,0,0],\"managers\":[true,true,false,false,false],\"xp\":667,\"served\":50,\"upgrades\":7,\"quest\":6,\"boostUntil\":1797873326507,\"boostReady\":1797873386507,\"last\":1797873296608,\"sound\":false}"
+  }
+}

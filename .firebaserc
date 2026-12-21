@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "key-west-kringle"
+  },
+  "targets": {
+    "key-west-kringle": {
+      "hosting": {
+        "live": ["key-west-kringle"],
+        "preview": ["key-west-kringle-preview"]
+      }
+    }
+  }
+}

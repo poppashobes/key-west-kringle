@@ -1,0 +1,33 @@
+{
+  "description": "A new player a few minutes in: some tourists served, first upgrades, first quests claimed. Played from a fresh start in the launch build.",
+  "madeWith": {
+    "version": "1.0 (launch build)",
+    "indexHtmlSha256": "60e12a5278f447287073f5d9ceb9fd3938e070679c4a1c37951d197a7123f2f8",
+    "captured": "2026-12-21"
+  },
+  "progress": {
+    "cash": 395.090199999999,
+    "xp": 153,
+    "served": 28,
+    "upgrades": 2,
+    "quest": 3,
+    "levels": [
+      3,
+      1,
+      0,
+      0,
+      0
+    ],
+    "managers": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "perks": []
+  },
+  "storage": {
+    "keyWestKringleSave-v1": "{\"cash\":395.090199999999,\"perks\":[],\"levels\":[3,1,0,0,0],\"managers\":[false,false,false,false,false],\"xp\":153,\"served\":28,\"upgrades\":2,\"quest\":3,\"boostUntil\":0,\"boostReady\":0,\"last\":1797873284617,\"sound\":false}"
+  }
+}

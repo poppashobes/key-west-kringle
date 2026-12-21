@@ -1,0 +1,110 @@
+# Tests every change, then publishes it:
+#   preview branch -> https://key-west-kringle-preview.web.app  (for testing)
+#   main branch    -> https://key-west-kringle.web.app          (what players see)
+#
+# Sign-in to Google is keyless (workload identity federation). There are no
+# secrets, tokens or keys in this repository or its settings, and none are needed.
+
+name: Test and deploy
+
+on:
+  push:
+    branches: [main, preview]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FIREBASE_PROJECT: key-west-kringle
+  FIREBASE_TOOLS_VERSION: 15.38.1
+  NODE_VERSION: 22
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install test tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Phone and saved-game tests
+        run: npm test
+
+  deploy:
+    name: Deploy
+    needs: test
+    # Only real pushes to the two deploy branches publish anything. Pull
+    # requests (including ones from forks) stop after the tests.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # lets this job prove to Google which repo and branch it is
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+      url: ${{ github.ref == 'refs/heads/main' && 'https://key-west-kringle.web.app' || 'https://key-west-kringle-preview.web.app' }}
+    env:
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'live' || 'preview' }}
+      SITE_URL: ${{ github.ref == 'refs/heads/main' && 'https://key-west-kringle.web.app' || 'https://key-west-kringle-preview.web.app' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Stamp the build
+        run: |
+          jq -n --arg commit "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" --arg builtAt "$(date -u +%FT%TZ)" \
+            '{commit: $commit, branch: $branch, builtAt: $builtAt}' > public/version.json
+          cat public/version.json
+
+      - name: Sign in to Google (keyless)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/798103159130/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: github-deploy@key-west-kringle.iam.gserviceaccount.com
+
+      - name: Publish to Firebase Hosting
+        run: >-
+          npx --yes "firebase-tools@${FIREBASE_TOOLS_VERSION}" deploy
+          --only "hosting:${TARGET}"
+          --project "$FIREBASE_PROJECT"
+          --message "${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          --non-interactive
+
+      - name: Check the site is serving this build
+        run: |
+          want_hash="$(sha256sum public/index.html | cut -d' ' -f1)"
+          for attempt in $(seq 1 12); do
+            got_commit="$(curl -fsS "$SITE_URL/version.json" | jq -r .commit || true)"
+            got_hash="$(curl -fsS "$SITE_URL/" | sha256sum | cut -d' ' -f1 || true)"
+            if [ "$got_commit" = "$GITHUB_SHA" ] && [ "$got_hash" = "$want_hash" ]; then
+              echo "### Published to $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+              echo "Commit \`${GITHUB_SHA::7}\` from \`$GITHUB_REF_NAME\` is live." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "attempt $attempt: site has commit '$got_commit', waiting..."
+            sleep 5
+          done
+          echo "::error::$SITE_URL is not serving commit $GITHUB_SHA"
+          exit 1
