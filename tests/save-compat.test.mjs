@@ -52,11 +52,17 @@ for (const file of fixtureFiles) {
       );
 
       // The game should still be playable on top of the old save.
+      // Up to v1.1.3 "playable" meant tapping a guest. Since v1.1.4 nobody taps
+      // guests: visitors arrive on their own at what the player has invested in,
+      // and every fixture here was saved by a player who had already invested.
       await dismissPopups(page);
-      await page.locator('#serve').tap();
-      await leavePage(page);
-      const played = readProgress(await readStorage(page));
-      assert.ok(played.served > loaded.served, 'tapping did nothing after loading the old save');
+      let played = loaded;
+      for (let attempt = 0; attempt < 60 && played.served <= loaded.served; attempt++) {
+        await page.waitForTimeout(500);
+        await leavePage(page);
+        played = readProgress(await readStorage(page));
+      }
+      assert.ok(played.served > loaded.served, 'no visitor arrived within 30 seconds of loading the old save');
 
       // And the progress must survive the next visit too.
       await page.reload({ waitUntil: 'load' });

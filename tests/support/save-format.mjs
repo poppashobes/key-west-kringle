@@ -26,6 +26,10 @@ export function readProgress(storage) {
     levels: v.levels,
     managers: v.managers,
     perks: v.perks ?? [],
+    // Added in v1.1.6. Saves from earlier builds do not have these; nothing chosen is the default.
+    attractions: Array.isArray(v.attractions) ? v.attractions : [],
+    districtPlan: v.districtPlan ?? null,
+    discoveries: Array.isArray(v.discoveries) ? v.discoveries : [],
   };
 }
 
@@ -58,6 +62,18 @@ export function findLosses(before, after) {
 
   for (const perk of before.perks) {
     if (!after.perks?.includes(perk)) losses.push(`perk "${perk}" was removed`);
+  }
+
+  for (const id of before.attractions ?? []) {
+    if (!after.attractions?.includes(id)) losses.push(`town project ${id} was removed`);
+  }
+
+  if (before.districtPlan && after.districtPlan !== before.districtPlan) {
+    losses.push(`district plan went from "${before.districtPlan}" to "${after.districtPlan}"`);
+  }
+
+  for (const id of before.discoveries ?? []) {
+    if (!after.discoveries?.includes(id)) losses.push(`discovery ${id} was forgotten`);
   }
 
   return losses;

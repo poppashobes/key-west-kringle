@@ -73,32 +73,49 @@ test('fits a phone screen and draws the island', async () => {
   }
 });
 
-test('tapping earns money and a reload keeps it', async () => {
+// Since v1.1.4 nobody taps guests. The player invests in the town; visitors
+// arrive and pay on their own at whatever has been invested in.
+async function makeFirstInvestment(page) {
+  await page.locator('#guideAction').tap();
+  const buy = page.locator('#worldBuy');
+  await buy.waitFor({ state: 'visible', timeout: 8000 });
+  const cost = Number(await buy.getAttribute('data-cost'));
+  await buy.tap();
+  return cost;
+}
+
+test('an investment costs its price, then visitors pay on their own, and a reload keeps it', async () => {
   const { page, context, problems } = await openAsPlayer(browser, server.url);
   try {
     await dismissPopups(page);
-
-    const serve = page.locator('#serve');
-    assert.ok(await serve.isVisible(), 'expected a visible #serve button (the main tap target)');
-
     await leavePage(page);
     const start = readProgress(await readStorage(page));
     assert.ok(start, 'a new player has no save after the page is hidden');
+    assert.equal(await page.locator('#serve').isVisible(), false, 'the old tap-a-guest button is back');
 
-    for (let i = 0; i < 10; i++) {
-      await serve.tap();
-      await page.waitForTimeout(40);
-    }
+    const cost = await makeFirstInvestment(page);
+    assert.ok(cost > 0 && cost <= start.cash, `the first investment costs ${cost}, which a new player cannot pay`);
     await leavePage(page);
-    const played = readProgress(await readStorage(page));
-    assert.ok(played.cash > start.cash, 'ten taps did not earn any money');
-    assert.ok(played.served >= start.served + 10, 'ten taps were not counted');
+    const invested = readProgress(await readStorage(page));
+    assert.ok(Math.abs(invested.cash - (start.cash - cost)) < 0.01, `paid ${start.cash - invested.cash} for an investment priced ${cost}`);
+    assert.equal(invested.upgrades, start.upgrades + 1, 'the investment was not counted exactly once');
+    assert.ok(invested.levels[0] > start.levels[0], 'the investment did not add to the bike fleet');
+
+    // No taps from here on: the first visitor has to arrive and pay by themselves.
+    let paid = invested;
+    for (let attempt = 0; attempt < 60 && paid.served <= invested.served; attempt++) {
+      await page.waitForTimeout(500);
+      await leavePage(page);
+      paid = readProgress(await readStorage(page));
+    }
+    assert.ok(paid.served > invested.served, 'no visitor arrived within 30 seconds of the first investment');
+    assert.ok(paid.cash > invested.cash, 'a visitor arrived but did not pay');
 
     await page.reload({ waitUntil: 'load' });
     await page.waitForTimeout(800);
     await leavePage(page);
     const reloaded = readProgress(await readStorage(page));
-    assert.deepEqual(findLosses(played, reloaded), [], 'progress was lost by reloading the page');
+    assert.deepEqual(findLosses(paid, reloaded), [], 'progress was lost by reloading the page');
 
     assert.deepEqual(problems.errors, [], 'the page logged errors while playing');
   } finally {
@@ -111,14 +128,15 @@ test('a second player on another phone starts fresh', async () => {
   const second = await openAsPlayer(browser, server.url, { device: 'Pixel 7' });
   try {
     await dismissPopups(first.page);
-    for (let i = 0; i < 5; i++) await first.page.locator('#serve').tap();
+    await makeFirstInvestment(first.page);
     await leavePage(first.page);
     await leavePage(second.page);
 
     const a = readProgress(await readStorage(first.page));
     const b = readProgress(await readStorage(second.page));
-    assert.ok(a.served >= 5, 'first player taps were not saved');
-    assert.equal(b.served, 0, 'second player inherited the first player\'s progress');
+    assert.ok(a.upgrades >= 1, 'the first player\'s investment was not saved');
+    assert.equal(b.upgrades, 0, 'second player inherited the first player\'s progress');
+    assert.equal(b.served, 0, 'second player inherited the first player\'s visitors');
   } finally {
     await first.context.close();
     await second.context.close();
